@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Gstall's Monster Truck</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #1a1a24;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            color: #fff;
+        }
+        
+        h1.title {
+            font-size: 24px;
+            margin: 5px 0;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px #ff3f3f, 0 0 20px #ff3f3f;
+            color: #fff;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            height: 520px;
+            background: #2c3e50; /* Road color default */
+            border: 4px solid #111;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 15px 30px rgba(0,0,0,0.5);
+        }
+
+        /* 5-Lane Highway Styling */
+        #highway {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #3d3d3d;
+            background-image: 
+                /* Grass Shoulders */
+                linear-gradient(90deg, #27ae60 25px, transparent 25px),
+                linear-gradient(-90deg, #27ae60 25px, transparent 25px),
+                /* Solid White Shoulders Lines */
+                linear-gradient(90deg, transparent 25px, #fff 25px, #fff 29px, transparent 29px),
+                linear-gradient(-90deg, transparent 25px, #fff 25px, #fff 29px, transparent 29px),
+                /* 5 Lanes Divider Lines (Dashed) */
+                linear-gradient(90deg, 
+                    transparent 96px, #f1c40f 96px, #f1c40f 98px, 
+                    transparent 98px, transparent 168px, #fff 168px, #fff 170px, 
+                    transparent 170px, transparent 240px, #fff 240px, #fff 242px, 
+                    transparent 242px, transparent 312px, #f1c40f 312px, #f1c40f 314px, 
+                    transparent 314px
+                );
+            background-size: 100% 40px; /* Repeating pattern height */
+            background-repeat: repeat-y;
+            background-position-y: 0px;
+        }
+
+        /* Animated scrolling of the highway */
+        .scrolling {
+            animation: scrollRoad 0.25s linear infinite;
+        }
+        @keyframes scrollRoad {
+            0% { background-position-y: 0px; }
+            100% { background-position-y: 40px; }
+        }
+
+        /* Monster Truck & Flame particles container */
+        #player-wrapper {
+            position: absolute;
+            width: 50px;
+            height: 85px;
+            left: 175px;
+            bottom: 40px;
+            z-index: 15;
+            transition: left 0.04s, bottom 0.04s;
+        }
+
+        /* The Monster Truck CSS design */
+        .monster-truck {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Truck Cab & Chassis */
+        .truck-body {
+            position: absolute;
+            top: 15px;
+            left: 8px;
+            width: 34px;
+            height: 55px;
+            background: #ff3f3f; /* Flame red main body */
+            border-radius: 8px;
+            border: 2px solid #3a0000;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+            z-index: 2;
+        }
+
+        /* Windshield & Windows */
+        .truck-body::before {
+            content: '';
+            position: absolute;
+            top: 10px;
+            left: 4px;
+            width: 22px;
+            height: 12px;
+            background: #a5f3fc;
+            border-radius: 3px;
+            border: 1px solid #1e293b;
+        }
+
+        /* Bed details */
+        .truck-body::after {
+            content: '';
+            position: absolute;
+            bottom: 6px;
+            left: 5px;
+            width: 20px;
+            height: 14px;
+            background: #1e1e1e;
+            border-radius: 2px;
+        }
+
+        /* Giant Oversized Tires */
+        .tire {
+            position: absolute;
+            width: 12px;
+            height: 22px;
+            background: #111;
+            border-radius: 4px;
+            border: 2px dashed #444; /* Tread visual */
+            z-index: 1;
+        }
+        .tire-fl { top: 5px; left: 0; }
+        .tire-fr { top: 5px; right: 0; }
+        .tire-rl { bottom: 5px; left: 0; }
+        .tire-rr { bottom: 5px; right: 0; }
+
+        /* Flame animation coming out the backend */
+        .exhaust-flame {
+            position: absolute;
+            bottom: -22px;
+            left: 15px;
+            width: 20px;
+            height: 25px;
+            background: radial-gradient(circle, #ff0000 20%, #ff8c00 50%, transparent 80%);
+            border-radius: 50% 50% 20% 20%;
+            animation: flicker 0.15s ease-in-out infinite alternate;
+            z-index: 0;
+            transform-origin: top center;
+        }
+        
+        @keyframes flicker {
+            0% { transform: scale(1) rotate(-3deg); opacity: 0.9; }
+            100% { transform: scale(1.3) rotate(3deg); opacity: 1; filter: drop-shadow(0 0 8px #ff4500); }
+        }
+
+        /* Moving Obstacles & Pedestrians */
+        .obstacle {
+            position: absolute;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        /* Giant Final Geocache Container */
+        #final-cache {
+            position: absolute;
+            width: 90px;
+            height: 90px;
+            background: #2ecc71; /* Geocache green */
+            border: 4px dashed #27ae60;
+            border-radius: 50%;
+            left: 155px;
+            top: -120px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 45px;
+            z-index: 8;
+            box-shadow: 0 0 25px rgba(46, 204, 113, 0.8);
+            font-weight: bold;
+        }
+
+        /* HUD layout */
+        #hud {
+            position: absolute;
+            top: 15px;
+            left: 35px;
+            right: 35px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 16;
+            font-family: monospace;
+            font-weight: bold;
+            font-size: 14px;
+            pointer-events: none;
+        }
+        .hud-panel {
+            background: rgba(0,0,0,0.85);
+            color: #fff;
+            padding: 6px 12px;
+            border-radius: 8px;
+            border: 2px solid #ff3f3f;
+        }
+        
+        /* Interactive Mute Button */
+        #mute-btn {
+            background: rgba(0,0,0,0.85);
+            color: #fff;
+            border: 2px solid #ff3f3f;
+            border-radius: 8px;
+            padding: 5px 10px;
+            cursor: pointer;
+            pointer-events: auto;
+            font-family: inherit;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        #mute-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* Overlay Screens */
+        #intro-screen, #win-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 10, 15, 0.92);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 25px;
+            z-index: 25;
+        }
+        #win-screen {
+            display: none;
+            background: rgba(39, 174, 96, 0.96);
+        }
+        
+        .btn-action {
+            background: #ff3f3f;
+            color: white;
+            border: none;
+            padding: 12px 35px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            margin-top: 20px;
+            box-shadow: 0 0 15px rgba(255, 63, 63, 0.6);
+            transition: transform 0.1s;
+        }
+        .btn-action:active {
+            transform: scale(0.95);
+        }
+
+        /* Custom Mobile D-Pad Panel */
+        #controls-dpad {
+            display: grid;
+            grid-template-columns: repeat(3, 65px);
+            grid-template-rows: repeat(2, 65px);
+            gap: 12px;
+            margin-top: 15px;
+            justify-content: center;
+        }
+        .dpad-btn {
+            background: #2d3436;
+            color: white;
+            border: 3px solid #636e72;
+            border-radius: 50%;
+            font-size: 26px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.4);
+            user-select: none;
+        }
+        .dpad-btn:active {
+            background: #ff3f3f;
+            border-color: #ff8c00;
+        }
+        #btn-up { grid-column: 2; }
+        #btn-left { grid-column: 1; grid-row: 2; }
+        #btn-down { grid-column: 2; grid-row: 2; }
+        #btn-right { grid-column: 3; grid-row: 2; }
+
+        /* Confetti overlay */
+        #canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 22;
+        }
+    </style>
+</head>
+<body>
+
+    <h1 class="title">Gstall's Monster Truck</h1>
+
+    <div id="game-container">
+        <div id="highway" class="scrolling"></div>
+        
+        <div id="hud">
+            <div class="hud-panel">To Cache: <span id="dist-val">60</span>m</div>
+            <button id="mute-btn" onclick="toggleMute()">🔊 Sound On</button>
+        </div>
+
+        <div id="player-wrapper">
+            <div class="monster-truck">
+                <div class="tire tire-fl"></div>
+                <div class="tire tire-fr"></div>
+                <div class="tire tire-rl"></div>
+                <div class="tire tire-rr"></div>
+                <div class="truck-body"></div>
+                <div class="exhaust-flame"></div>
+            </div>
+        </div>
+
+        <div id="final-cache">🎁</div>
+
+        <div id="intro-screen">
+            <h2 style="font-size: 26px; color: #ff3f3f; margin-bottom: 5px;">🔥 Gstall's Highway Run</h2>
+            <p style="font-size: 13px; line-height: 1.5; text-align: left; max-width: 300px; margin: 10px auto;">
+                1. Drive your high-power flame monster truck down the 5-lane highway.<br>
+                2. Avoid oncoming traffic (🚗, 🚓, 🚚), lane blocks (🚧, 🪵, 🪨), and pedestrians crossing the road (🚶).<br>
+                3. Speed towards the hidden coordinates!
+            </p>
+            <button class="btn-action" onclick="startGame()">Ignite Engines</button>
+        </div>
+
+        <div id="win-screen">
+            <h1 style="font-size: 30px; margin-bottom: 5px; text-shadow: 0 4px 10px rgba(0,0,0,0.3);">🎉 You made it! 🎉</h1>
+            <p style="font-size: 16px; margin-bottom: 15px;">Highway navigated successfully!</p>
+            
+            <div style="background: white; color: #1e293b; padding: 15px 25px; border-radius: 12px; font-weight: bold; box-shadow: 0 5px 20px rgba(0,0,0,0.4); margin-bottom: 15px; text-align: center;">
+                <span style="font-size: 13px; color: #64748b; display: block; margin-bottom: 5px;">FINAL COORDINATES:</span>
+                <span style="font-size: 20px; letter-spacing: 0.5px; color: #27ae60;">N42° 02.337<br>W88° 15.727</span>
+            </div>
+            
+            <button class="btn-action" onclick="resetGame()" style="background: #111;">Play Again</button>
+        </div>
+
+        <canvas id="canvas"></canvas>
+    </div>
+
+    <div id="controls-dpad">
+        <div class="dpad-btn" id="btn-up">▲</div>
+        <div class="dpad-btn" id="btn-left">◀</div>
+        <div class="dpad-btn" id="btn-down">▼</div>
+        <div class="dpad-btn" id="btn-right">▶</div>
+    </div>
+
+<script>
+    const highway = document.getElementById('highway');
+    const container = document.getElementById('game-container');
+    const player = document.getElementById('player-wrapper');
+    const finalCache = document.getElementById('final-cache');
+    const distanceMeter = document.getElementById('dist-val');
+    const introScreen = document.getElementById('intro-screen');
+    const winScreen = document.getElementById('win-screen');
+    const muteBtn = document.getElementById('mute-btn');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    // Game Space Configuration
+    const CONTAINER_WIDTH = 400;
+    const CONTAINER_HEIGHT = 520;
+    const ROAD_MIN_X = 30; // Within pavement area
+    const ROAD_MAX_X = CONTAINER_WIDTH - 30 - 50; 
+    const MOVE_SPEED = 14;
+    const TARGET_DISTANCE = 60; // Shorter track distance
+
+    // Mobile/Touch Steer variables
+    let touchInterval;
+
+    // Active Keyboard Inputs tracker
+    const activeKeys = new Set();
+
+    // Entities
+    const obstaclesTypes = [
+        // Cars
+        { char: '🚗', size: 34, speed: 2, type: 'car' },
+        { char: '🚓', size: 34, speed: 2.5, type: 'car' },
+        { char: '🚚', size: 38, speed: 1.5, type: 'car' },
+        // Blocks
+        { char: '🚧', size: 30, speed: 0, type: 'block' },
+        { char: '🪵', size: 28, speed: 0, type: 'block' },
+        { char: '🪨', size: 30, speed: 0, type: 'block' },
+        // Pedestrians
+        { char: '🚶', size: 28, speed: 0, type: 'pedestrian' }
+    ];
+
+    // State Variables
+    let playerX = 175;
+    let playerY = 40;
+    let obstacles = [];
+    let gameInterval;
+    let distanceRemaining = TARGET_DISTANCE;
+    let isPlaying = false;
+    let reachedEnd = false;
+    let winTriggered = false;
+    let confettiActive = false;
+    let confettiParticles = [];
+    let ticker = 0;
+
+    // Sound variables (Web Audio API Synthesizer)
+    let audioCtx = null;
+    let engineOsc1 = null;
+    let engineOsc2 = null;
+    let engineFilter = null;
+    let engineGain = null;
+    let isMuted = false;
+    let baseEngineFreq = 38; // Deep idle rumble frequency
+    let targetEngineFreq = 38;
+
+    canvas.width = CONTAINER_WIDTH;
+    canvas.height = CONTAINER_HEIGHT;
+
+    // --- Web Audio Synthesizer Engine ---
+    function initEngineAudio() {
+        try {
+            if (audioCtx) return; // Prevent double initialization
+            
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            
+            // Create oscillators for a throaty dual-piston rumble
+            engineOsc1 = audioCtx.createOscillator();
+            engineOsc2 = audioCtx.createOscillator();
+            engineFilter = audioCtx.createBiquadFilter();
+            engineGain = audioCtx.createGain();
+
+            engineOsc1.type = 'sawtooth';
+            engineOsc2.type = 'triangle';
+
+            // Low rumble engine frequencies
+            engineOsc1.frequency.setValueAtTime(baseEngineFreq, audioCtx.currentTime);
+            engineOsc2.frequency.setValueAtTime(baseEngineFreq * 1.5, audioCtx.currentTime);
+
+            // Filter to muffle high buzz frequencies (makes it sound throaty and deep)
+            engineFilter.type = 'lowpass';
+            engineFilter.frequency.setValueAtTime(150, audioCtx.currentTime);
+
+            // Connect synthesizer nodes
+            engineOsc1.connect(engineFilter);
+            engineOsc2.connect(engineFilter);
+            engineFilter.connect(engineGain);
+            engineGain.connect(audioCtx.destination);
+
+            // Volume cranked up from 0.28 to 0.55
+            engineGain.gain.setValueAtTime(isMuted ? 0 : 0.55, audioCtx.currentTime);
+
+            // Crank up the starter motor before engine ignites!
+            playStartEngineSound();
+
+            // Start synthesized rumbling
+            engineOsc1.start();
+            engineOsc2.start();
+        } catch(e) {
+            console.warn("Audio system blocked or unsupported: ", e);
+        }
+    }
+
+    function playStartEngineSound() {
+        if (isMuted || !audioCtx) return;
+        
+        // Starter Crank Whine
+        let starter = audioCtx.createOscillator();
+        let starterGain = audioCtx.createGain();
+        starter.type = 'sine';
+        starter.frequency.setValueAtTime(120, audioCtx.currentTime);
+        starter.frequency.exponentialRampToValueAtTime(180, audioCtx.currentTime + 0.3);
+        
+        starterGain.gain.setValueAtTime(0.2, audioCtx.currentTime); // Cranked volume
+        starterGain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.4);
+        
+        starter.connect(starterGain);
+        starterGain.connect(audioCtx.destination);
+        starter.start();
+        starter.stop(audioCtx.currentTime + 0.4);
+    }
+
+    function playCrashSound() {
+        if (isMuted || !audioCtx) return;
+
+        // Create low explosion pitch
+        let noiseOsc = audioCtx.createOscillator();
+        let noiseGain = audioCtx.createGain();
+        
+        noiseOsc.type = 'sawtooth';
+        noiseOsc.frequency.setValueAtTime(90, audioCtx.currentTime);
+        noiseOsc.frequency.exponentialRampToValueAtTime(10, audioCtx.currentTime + 0.8);
+        
+        noiseGain.gain.setValueAtTime(0.5, audioCtx.currentTime); // Cranked volume
+        noiseGain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.8);
+        
+        noiseOsc.connect(noiseGain);
+        noiseGain.connect(audioCtx.destination);
+        
+        noiseOsc.start();
+        noiseOsc.stop(audioCtx.currentTime + 0.8);
+    }
+
+    function updateEngineSound() {
+        if (!audioCtx || isMuted) return;
+
+        // Smooth pitch interpolation toward target rev frequency
+        let currentFreq = engineOsc1.frequency.value;
+        let diff = targetEngineFreq - currentFreq;
+        let nextFreq = currentFreq + (diff * 0.18); // smooth acceleration throttle response
+
+        engineOsc1.frequency.setValueAtTime(nextFreq, audioCtx.currentTime);
+        engineOsc2.frequency.setValueAtTime(nextFreq * 1.5, audioCtx.currentTime);
+
+        // Filter cutoff shifts upward slightly as pitch climbs to let higher frequencies through
+        let filterFreq = 150 + (nextFreq - 38) * 1.8;
+        engineFilter.frequency.setValueAtTime(filterFreq, audioCtx.currentTime);
+    }
+
+    function stopEngineAudio() {
+        if (engineOsc1) {
+            try { engineOsc1.stop(); } catch(e){}
+        }
+        if (engineOsc2) {
+            try { engineOsc2.stop(); } catch(e){}
+        }
+        audioCtx = null;
+    }
+
+    function toggleMute() {
+        isMuted = !isMuted;
+        muteBtn.innerText = isMuted ? "🔇 Muted" : "🔊 Sound On";
+        
+        if (engineGain && audioCtx) {
+            engineGain.gain.setValueAtTime(isMuted ? 0 : 0.55, audioCtx.currentTime);
+        }
+    }
+
+    // Dynamic pitch updates based on key movement
+    function updatePitchOnMovement() {
+        // Rev up on up, left, or right inputs
+        if (activeKeys.has('up') || activeKeys.has('left') || activeKeys.has('right')) {
+            targetEngineFreq = 62; 
+        } else if (activeKeys.has('down')) {
+            targetEngineFreq = 30; // Brake down pitch
+        } else {
+            targetEngineFreq = baseEngineFreq; // Return to idle
+        }
+    }
+
+    // Movement steering physics 
+    function movePlayer(dir) {
+        if (!isPlaying || reachedEnd) return;
+        
+        switch(dir) {
+            case 'up':
+                if (playerY < CONTAINER_HEIGHT - 95) playerY += MOVE_SPEED;
+                break;
+            case 'down':
+                if (playerY > 20) playerY -= MOVE_SPEED;
+                break;
+            case 'left':
+                if (playerX > ROAD_MIN_X) playerX -= MOVE_SPEED;
+                break;
+            case 'right':
+                if (playerX < ROAD_MAX_X) playerX += MOVE_SPEED;
+                break;
+        }
+        updatePlayerPos();
+    }
+
+    function updatePlayerPos() {
+        player.style.left = playerX + 'px';
+        player.style.bottom = playerY + 'px';
+    }
+
+    // Keyboard bindings with release pitch recovery
+    document.addEventListener('keydown', (e) => {
+        if (['ArrowUp','w','W'].includes(e.key)) { activeKeys.add('up'); movePlayer('up'); }
+        if (['ArrowDown','s','S'].includes(e.key)) { activeKeys.add('down'); movePlayer('down'); }
+        if (['ArrowLeft','a','A'].includes(e.key)) { activeKeys.add('left'); movePlayer('left'); }
+        if (['ArrowRight','d','D'].includes(e.key)) { activeKeys.add('right'); movePlayer('right'); }
+        updatePitchOnMovement();
+    });
+
+    document.addEventListener('keyup', (e) => {
+        if (['ArrowUp','w','W'].includes(e.key)) activeKeys.delete('up');
+        if (['ArrowDown','s','S'].includes(e.key)) activeKeys.delete('down');
+        if (['ArrowLeft','a','A'].includes(e.key)) activeKeys.delete('left');
+        if (['ArrowRight','d','D'].includes(e.key)) activeKeys.delete('right');
+        updatePitchOnMovement();
+    });
+
+    // Touch D-Pad Binding handler 
+    function setupMobileButton(btnId, direction) {
+        const btn = document.getElementById(btnId);
+        const startMove = (e) => {
+            e.preventDefault();
+            activeKeys.add(direction);
+            updatePitchOnMovement();
+            movePlayer(direction);
+            clearInterval(touchInterval);
+            touchInterval = setInterval(() => movePlayer(direction), 70);
+        };
+        const stopMove = () => {
+            clearInterval(touchInterval);
+            activeKeys.delete(direction);
+            updatePitchOnMovement();
+        };
+
+        btn.addEventListener('touchstart', startMove);
+        btn.addEventListener('touchend', stopMove);
+        btn.addEventListener('mousedown', startMove);
+        btn.addEventListener('mouseup', stopMove);
+        btn.addEventListener('mouseleave', stopMove);
+    }
+
+    setupMobileButton('btn-up', 'up');
+    setupMobileButton('btn-down', 'down');
+    setupMobileButton('btn-left', 'left');
+    setupMobileButton('btn-right', 'right');
+
+    function startGame() {
+        introScreen.style.display = 'none';
+        winScreen.style.display = 'none';
+        highway.classList.add('scrolling');
+        
+        // Setup synthesized engine sound
+        initEngineAudio();
+        
+        resetState();
+        isPlaying = true;
+        gameInterval = setInterval(gameCycle, 1000/30);
+    }
+
+    function resetState() {
+        playerX = 175;
+        playerY = 40;
+        distanceRemaining = TARGET_DISTANCE;
+        reachedEnd = false;
+        winTriggered = false;
+        confettiActive = false;
+        ticker = 0;
+        targetEngineFreq = baseEngineFreq;
+        activeKeys.clear();
+        
+        updatePlayerPos();
+        distanceMeter.textContent = distanceRemaining;
+        finalCache.style.top = '-120px';
+
+        // Clear existing obstacles
+        obstacles.forEach(o => o.el.remove());
+        obstacles = [];
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function resetGame() {
+        clearInterval(gameInterval);
+        stopEngineAudio();
+        resetState();
+        introScreen.style.display = 'flex';
+    }
+
+    function gameOver() {
+        isPlaying = false;
+        clearInterval(gameInterval);
+        highway.classList.remove('scrolling');
+        
+        // Play explosion sound effect and temporarily halt synthesizers
+        playCrashSound();
+        stopEngineAudio();
+
+        alert('💥 CRASH! Avoid other cars, roadblocks, and pedestrians!');
+        startGame();
+    }
+
+    // Dynamic Spawner Logic
+    function spawnObstacles() {
+        // Enforce maximum 7 obstacles
+        if (obstacles.length < 7 && distanceRemaining > 8) {
+            if (Math.random() < 0.04) {
+                const design = obstaclesTypes[Math.floor(Math.random() * obstaclesTypes.length)];
+                const el = document.createElement('div');
+                el.className = 'obstacle';
+                el.innerText = design.char;
+                el.style.fontSize = design.size + 'px';
+
+                const lane = Math.floor(Math.random() * 5);
+                const startLaneX = 30 + (lane * 68) + 12; 
+                
+                let startY = -45;
+                let horizontalSpeed = 0;
+
+                if (design.type === 'pedestrian') {
+                    el.style.left = '32px';
+                    horizontalSpeed = 1.3; 
+                } else {
+                    el.style.left = startLaneX + 'px';
+                }
+
+                el.style.top = startY + 'px';
+                container.appendChild(el);
+
+                obstacles.push({
+                    el: el,
+                    x: design.type === 'pedestrian' ? 32 : startLaneX,
+                    y: startY,
+                    size: design.size,
+                    verticalSpeed: design.speed + 2.2, 
+                    type: design.type,
+                    hSpeed: horizontalSpeed
+                });
+            }
+        }
+    }
+
+    function gameCycle() {
+        if (!isPlaying) return;
+
+        // Update synth-engine pitch variables
+        updateEngineSound();
+
+        // Progress Distance Meter
+        ticker++;
+        if (ticker >= 18 && distanceRemaining > 0) {
+            distanceRemaining--;
+            distanceMeter.textContent = distanceRemaining;
+            ticker = 0;
+        }
+
+        spawnObstacles();
+
+        // Process Obstacles physics and check collisions
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+            let obs = obstacles[i];
+            obs.y += obs.verticalSpeed;
+            obs.x += obs.hSpeed;
+
+            obs.el.style.top = obs.y + 'px';
+            obs.el.style.left = obs.x + 'px';
+
+            const pX = playerX;
+            const pY = CONTAINER_HEIGHT - playerY - 85;
+
+            if (
+                pX < obs.x + obs.size - 4 &&
+                pX + 50 > obs.x + 4 &&
+                pY < obs.y + obs.size - 4 &&
+                pY + 85 > obs.y + 4
+            ) {
+                gameOver();
+                return;
+            }
+
+            if (obs.y > CONTAINER_HEIGHT || obs.x > CONTAINER_WIDTH - 20) {
+                obs.el.remove();
+                obstacles.splice(i, 1);
+            }
+        }
+
+        if (distanceRemaining === 0 && obstacles.length === 0 && !reachedEnd) {
+            reachedEnd = true;
+        }
+
+        if (reachedEnd) {
+            highway.classList.remove('scrolling');
+            let cacheY = parseInt(finalCache.style.top || -120);
+            if (cacheY < 180) {
+                cacheY += 4;
+                finalCache.style.top = cacheY + 'px';
+            } else {
+                if (!winTriggered) {
+                    winTriggered = true;
+                    triggerWin();
+                }
+            }
+        }
+
+        if (confettiActive) {
+            renderConfetti();
+        }
+    }
+
+    function triggerWin() {
+        isPlaying = false;
+        clearInterval(gameInterval);
+        stopEngineAudio(); // Mute background audio engine once victory screen loads
+        
+        winScreen.style.display = 'flex';
+        initConfetti();
+        confettiActive = true;
+        animateConfetti();
+
+        setTimeout(() => {
+            alert("You made it! Here are the final coordinates: N42° 02.337 W88° 15.727");
+        }, 300);
+    }
+
+    // --- Canvas Confetti ---
+    function initConfetti() {
+        confettiParticles = [];
+        for (let i = 0; i < 150; i++) {
+            confettiParticles.push({
+                x: Math.random() * CONTAINER_WIDTH,
+                y: Math.random() * -CONTAINER_HEIGHT,
+                r: Math.random() * 6 + 4,
+                d: Math.random() * CONTAINER_HEIGHT,
+                color: `rgba(${Math.floor(Math.random()*255)}, ${Math.floor(Math.random()*255)}, ${Math.floor(Math.random()*255)}, 1)`,
+                tilt: Math.random() * 10 - 5,
+                tiltAngleIncremental: Math.random() * 0.07 + 0.02,
+                tiltAngle: 0
+            });
+        }
+    }
+
+    function renderConfetti() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        confettiParticles.forEach((p, index) => {
+            p.tiltAngle += p.tiltAngleIncremental;
+            p.y += (Math.cos(p.d) + 3 + p.r / 2) / 2;
+            p.x += Math.sin(p.tiltAngle);
+            p.tilt = Math.sin(p.tiltAngle - index / 3) * 15;
+
+            ctx.beginPath();
+            ctx.lineWidth = p.r;
+            ctx.strokeStyle = p.color;
+            ctx.moveTo(p.x + p.tilt + p.r / 2, p.y);
+            ctx.lineTo(p.x + p.tilt, p.y + p.tilt + p.r / 2);
+            ctx.stroke();
+
+            if (p.y > CONTAINER_HEIGHT) {
+                confettiParticles[index] = p;
+                p.y = -20;
+                p.x = Math.random() * CONTAINER_WIDTH;
+            }
+        });
+    }
+
+    function animateConfetti() {
+        if (!confettiActive) return;
+        renderConfetti();
+        requestAnimationFrame(animateConfetti);
+    }
+</script>
+</body>
+</html>
+   
